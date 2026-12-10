@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SocialGram • Login</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Grand+Hotel&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .brand-font { font-family: 'Grand Hotel', cursive; }
+  </style>
+</head>
+<body class="bg-zinc-50 text-zinc-900 min-h-screen flex flex-col justify-between">
+
+  <main class="flex-grow flex items-center justify-center px-4 py-10">
+    <div class="w-full max-w-[350px] space-y-3">
+      <div class="bg-white border border-zinc-200 px-8 pt-10 pb-8 rounded-sm shadow-xs text-center">
+        <h1 class="brand-font text-5xl tracking-wide bg-gradient-to-r from-amber-500 via-pink-500 to-purple-600 bg-clip-text text-transparent select-none mb-3">
+          SocialGram
+        </h1>
+        <p class="text-xs text-zinc-500 mb-7">
+          Connect your Instagram Professional account to publish posts directly.
+        </p>
+
+        <a
+          href="/auth/instagram"
+          class="w-full py-2.5 px-4 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-amber-500 via-pink-500 to-purple-600 hover:opacity-95 transition flex items-center justify-center gap-2 shadow-xs"
+        >
+          Continue with Instagram
+        </a>
+      </div>
+    </div>
+  </main>
+
+  <footer class="py-6 text-center text-xs text-zinc-400">
+    Built with Python, FastAPI &amp; uv
+  </footer>
+
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/main.py" }
+  ],
+  "functions": {
+    "main.py": {
+      "includeFiles": "templates/**"
+    }
+  }
+}
