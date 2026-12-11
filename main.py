@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import os
 import secrets
 from pathlib import Path
@@ -15,18 +17,27 @@ load_dotenv()
 
 app = FastAPI()
 
-SESSION_SECRET = os.getenv("SESSION_SECRET", secrets.token_urlsafe(32))
+META_APP_ID = os.getenv("META_APP_ID", "").strip()
+META_APP_SECRET = os.getenv("META_APP_SECRET", "").strip()
+CONFIG_ID = os.getenv("INSTAGRAM_CONFIG_ID", "4119378631698506").strip()
+ENV_REDIRECT_URI = os.getenv("REDIRECT_URI", "").strip()
+
+# Use SESSION_SECRET if set, otherwise derive a deterministic key from META_APP_SECRET
+# so serverless cold starts on Vercel never invalidate session/state cookies.
+_fallback_seed = f"{META_APP_ID}:{META_APP_SECRET}" or "local-dev-secret"
+SESSION_SECRET = (
+    os.getenv("SESSION_SECRET", "").strip()
+    or hashlib.sha256(_fallback_seed.encode()).hexdigest()
+)
+
+IS_HTTPS = os.getenv("VERCEL") == "1" or ENV_REDIRECT_URI.startswith("https://")
+
 app.add_middleware(
     SessionMiddleware,
     secret_key=SESSION_SECRET,
     same_site="lax",
-    https_only=os.getenv("VERCEL") == "1",
+    https_only=IS_HTTPS,
 )
-
-META_APP_ID = os.getenv("META_APP_ID")
-META_APP_SECRET = os.getenv("META_APP_SECRET")
-CONFIG_ID = os.getenv("INSTAGRAM_CONFIG_ID", "4119378631698506")
-ENV_REDIRECT_URI = os.getenv("REDIRECT_URI", "").strip()
 
 cloudinary_url = os.getenv("CLOUDINARY_URL", "").strip()
 if cloudinary_url:
@@ -36,6 +47,23 @@ if cloudinary_url:
         api_key=parsed.username,
         api_secret=parsed.password,
         secure=True,
+    )
+
+
+def sign_state(state: str) -> str:
+    sig = hmac.new(SESSION_SECRET.encode(), state.encode(), hashlib.sha256).hexdigest()
+    return f"{state}.{sig}"
+
+
+def verify_state(signed_value: str | None, query_state: str | None) -> bool:
+    if not signed_value or not query_state or "." not in signed_value:
+        return False
+    raw_state, sig = signed_value.rsplit(".", 1)
+    expected_sig = hmac.new(
+        SESSION_SECRET.encode(), raw_state.encode(), hashlib.sha256
+    ).hexdigest()
+    return hmac.compare_digest(sig, expected_sig) and hmac.compare_digest(
+        raw_state, query_state
     )
 
 
@@ -50,7 +78,7 @@ def get_redirect_uri(request: Request) -> str:
 
 @app.get("/", response_class=HTMLResponse)
 async def get_login_page():
-    html_path = Path("templates/index.html")
+    html_path = Path(__file__).parent / "templates" / "index.html"
     return html_path.read_text(encoding="utf-8")
 
 
@@ -77,8 +105,7 @@ async def login_with_instagram(request: Request):
             detail="Missing META_APP_ID or META_APP_SECRET in environment variables",
         )
 
-    state = secrets.token_urlsafe(16)
-    request.session["oauth_state"] = state
+    state = secrets.token_urlsafe(24)
     redirect_uri = get_redirect_uri(request)
 
     params = {
@@ -90,7 +117,17 @@ async def login_with_instagram(request: Request):
         "state": state,
     }
     auth_url = f"https://www.facebook.com/dialog/oauth?{urlencode(params)}"
-    return RedirectResponse(url=auth_url)
+
+    response = RedirectResponse(url=auth_url, status_code=302)
+    response.set_cookie(
+        key="oauth_state",
+        value=sign_state(state),
+        httponly=True,
+        secure=IS_HTTPS,
+        samesite="lax",
+        max_age=600,
+    )
+    return response
 
 
 @app.get("/auth/callback")
@@ -104,8 +141,8 @@ async def instagram_callback(
     if error:
         raise HTTPException(status_code=400, detail=f"{error}: {error_description}")
 
-    saved_state = request.session.pop("oauth_state", None)
-    if not state or state != saved_state:
+    cookie_state = request.cookies.get("oauth_state")
+    if not verify_state(cookie_state, state):
         raise HTTPException(status_code=400, detail="Invalid or expired OAuth state")
 
     if not code:
@@ -156,7 +193,9 @@ async def instagram_callback(
         "account_type": "UNIFIED_LOGIN_PROFESSIONAL",
     }
 
-    return RedirectResponse(url="/dashboard", status_code=302)
+    response = RedirectResponse(url="/dashboard", status_code=302)
+    response.delete_cookie("oauth_state")
+    return response
 
 
 @app.get("/dashboard", response_class=HTMLResponse)
