@@ -82,6 +82,26 @@ async def get_login_page():
     return html_path.read_text(encoding="utf-8")
 
 
+@app.get("/privacy", response_class=HTMLResponse)
+async def privacy_policy():
+    return """
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="UTF-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <title>Privacy Policy • MyPost</title>
+    </head>
+    <body style="font-family: sans-serif; max-width: 700px; margin: 40px auto; padding: 0 16px; line-height: 1.6; color: #18181b;">
+      <h1>Privacy Policy for MyPost</h1>
+      <p>MyPost only accesses your Instagram Professional account ID, username, and publishing permissions after you explicitly authorize it via Meta Login.</p>
+      <p>We do not sell or share your data with third parties. Uploaded images are temporarily hosted on Cloudinary solely to publish your requested posts to Instagram.</p>
+      <p>To request data deletion, remove the app from your Instagram/Facebook Settings under <strong>Apps and websites</strong> or contact us at dszeno04@gmail.com.</p>
+    </body>
+    </html>
+    """
+
+
 @app.post("/login")
 async def manual_login(
     request: Request,
